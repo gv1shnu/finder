@@ -21,6 +21,22 @@ runs it only after you confirm.
 Everything runs against a **local [Ollama](https://ollama.com) server** and a
 local SQLite index. No account, no API key, no network at runtime.
 
+## Preview
+
+Find an image by what's in it, and a document by what it says:
+
+![find an image by content](docs/previews/find-image.svg)
+![find a document by content](docs/previews/find-document.svg)
+
+Chain several actions in one request, and fall back to a confirmed command for
+anything the built-in handlers don't cover:
+
+![several actions in one request](docs/previews/multi-action.svg)
+![propose, confirm, run any command](docs/previews/shell-action.svg)
+
+> Previews illustrate typical output. Match scores and paths depend on your own
+> files and models.
+
 ---
 
 ## How it works
