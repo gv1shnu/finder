@@ -78,10 +78,19 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
 - **[Ollama](https://ollama.com)** running locally (`ollama serve`).
 - Models pulled once (needs internet only for the pull):
   ```bash
-  ollama pull gemma3:27b          # router + vision (any multimodal model works)
-  ollama pull nomic-embed-text    # embeddings
+  ollama pull gemma3:27b          # router — natural-language intent parsing
+  ollama pull qwen2.5vl:32b       # vision — image captioning / recognition
+  ollama pull nomic-embed-text    # embeddings — semantic search
   ```
-  Smaller/faster models work too — set them in the config (see below).
+  `qwen2.5vl:32b` (~21 GB) is a strong recognizer that fits a 48 GB machine. On
+  tighter hardware use `qwen2.5vl:7b` or reuse `gemma3:27b` for vision — set your
+  choice in the config (see below). Any Ollama multimodal model works.
+
+  > Recognition note: feeding the filename/handle as context lets the captioner
+  > name real people from portraits (e.g. an account `palaktiwarii` → "Palak
+  > Tiwari"). Fine-grained fictional/game-character ID is bounded by the model —
+  > some renders aren't recognized by any offline model, and finder describes
+  > them literally rather than guessing.
 - **Python 3.10+**.
 
 ## Setup

@@ -40,8 +40,11 @@ class Config:
 
     # Model used to turn a natural-language prompt into a structured intent.
     router_model: str = "gemma3:27b"
-    # Multimodal model used to caption images at index time.
-    vision_model: str = "gemma3:27b"
+    # Multimodal model used to caption images at index time. qwen2.5vl is a
+    # stronger recognizer/OCR than gemma3; :32b is the largest that fits a 48GB
+    # machine comfortably. Use a smaller variant (qwen2.5vl:7b) or gemma3:27b on
+    # tighter hardware — see docs/DECISIONS.md.
+    vision_model: str = "qwen2.5vl:32b"
     # Embedding model used for semantic search over captions/text.
     embed_model: str = "nomic-embed-text"
 

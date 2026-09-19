@@ -88,10 +88,20 @@ banned and stripped defensively.
   Advani").
 - **Limitation (model ceiling):** niche character recognition still fails —
   `maskedandrewgaming_…jpg` (a Resident Evil "Jill" render) is described as a
-  generic gym scene because gemma3:27b doesn't know the character. This is bounded
-  by the vision model's knowledge, not the prompt. A stronger local vision model
-  (e.g. `llama3.2-vision`, `qwen2.5vl`) set as `vision_model` in the config is the
-  lever for better fine-grained recognition, at the cost of a larger model.
+  generic gym scene. Empirically this is NOT fixed by a bigger model:
+  `qwen2.5vl:32b` gives the same literal caption and, asked outright "is this a
+  recognizable game character?", answers "Unsure". Since finder deliberately
+  refuses to guess, such images are described literally rather than mislabeled.
+
+### 10a. Default `vision_model` = `qwen2.5vl:32b`
+Evaluated on an M5 Max / 48 GB. `qwen2.5vl:32b` (~21 GB) is the strongest VLM that
+fits comfortably (the 72b would exceed usable memory alongside the router). It is
+a better general recognizer/OCR than gemma3, so it is the default `vision_model`;
+the router stays `gemma3:27b` (models load on demand, so both never need to be
+resident at once). Smaller hardware should set `qwen2.5vl:7b` or reuse
+`gemma3:27b`. Note: on the specific "Jill" image the upgrade matched — but did not
+beat — gemma3+handle, confirming that case is a training-data ceiling, not a
+model-size one.
 
 ### 11. Python, cross-platform by `sys.platform`
 Pure-Python + a few well-supported libs (numpy, requests, pymupdf, python-docx,
