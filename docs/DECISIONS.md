@@ -74,7 +74,26 @@ and time constraint are handled separately so either can be used alone.
   enough for "files from that month" but not authoritative for when a photo was
   *taken*. EXIF-based dating is on the roadmap.
 
-### 10. Python, cross-platform by `sys.platform`
+### 10. Recognition: feed filename/handle context, forbid guessed names
+The vision model, given only pixels, hallucinated identities — e.g. captioning a
+photo from the `palaktiwarii` account as "Kiara Advani". The filename carries a
+reliable signal we were already using for embeddings but not for captioning. So
+the captioner now receives the filename and a parsed **source handle**
+(`indexer.source_handle`), and the prompt: (a) may map a handle to a real person
+for portraits, (b) may name a recognizable fictional/game/anime character +
+franchise, (c) must NOT invent a celebrity name from looks alone — describe
+generically when unsure. The old "Here is a description…" preamble is also
+banned and stripped defensively.
+- **Verified:** `palaktiwarii_…jpg` now captions as "Palak Tiwari" (was "Kiara
+  Advani").
+- **Limitation (model ceiling):** niche character recognition still fails —
+  `maskedandrewgaming_…jpg` (a Resident Evil "Jill" render) is described as a
+  generic gym scene because gemma3:27b doesn't know the character. This is bounded
+  by the vision model's knowledge, not the prompt. A stronger local vision model
+  (e.g. `llama3.2-vision`, `qwen2.5vl`) set as `vision_model` in the config is the
+  lever for better fine-grained recognition, at the cost of a larger model.
+
+### 11. Python, cross-platform by `sys.platform`
 Pure-Python + a few well-supported libs (numpy, requests, pymupdf, python-docx,
 openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
 
@@ -82,6 +101,10 @@ openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
 
 - [ ] Image captioning with a 27B model is slow on first index. Recommend/pull a
       smaller multimodal model (e.g. a `llava`/`gemma3` small variant) as default.
+- [ ] Fine-grained recognition of fictional/game/anime characters is limited by
+      the vision model. Evaluate `llama3.2-vision` / `qwen2.5vl` as the default
+      `vision_model`; consider a two-pass "identify then describe" for portraits.
+- [ ] Videos in scan dirs are currently skipped (no frame captioning yet).
 - [ ] No OCR for scanned PDFs/screenshots yet (text extraction only).
 - [ ] `open_app` fuzzy matching is name-based; no launching by category yet.
 - [ ] More system actions (mount/unmount VeraCrypt, zip, screenshots) could reuse

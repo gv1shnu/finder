@@ -67,7 +67,11 @@ prune rows whose file no longer exists
 ```
 
 - **Images** rely on a multimodal model producing a literal caption; the caption
-  (not the pixels) is what gets embedded and searched.
+  (not the pixels) is what gets embedded and searched. The captioner is given the
+  filename and a parsed **source handle** (`indexer.source_handle`) as context and
+  is told not to invent celebrity names — this fixes identity hallucination for
+  files whose names carry a subject (e.g. `palaktiwarii_…jpg`). Fine-grained
+  character recognition remains bounded by the vision model's knowledge.
 - **Filename is prepended** to the embed input because names carry intent
   (`expense_tracker_2025.xlsx`).
 - **Text is capped** (`extract.MAX_CHARS`) so one huge file can't dominate and

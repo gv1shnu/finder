@@ -8,6 +8,7 @@ Design goals:
 """
 from __future__ import annotations
 
+import re
 import sys
 from pathlib import Path
 from typing import Iterator
@@ -17,11 +18,46 @@ from .extract import extract_text
 from .llm import Ollama
 from .store import Store
 
-CAPTION_PROMPT = (
-    "Describe this image in one or two dense sentences for a search index. "
-    "Name the main subjects, actions, setting, and notable objects or text. "
-    "Be literal and specific; do not editorialize."
-)
+# The vision model gets the filename + a parsed source handle as context. This is
+# the single biggest recognition win: filenames like "palaktiwarii_17…​.jpg" carry
+# a reliable identity signal that pixels alone make the model guess (and often get
+# wrong, e.g. inventing a different celebrity). We also forbid fabricating a name
+# from looks, and forbid the "Here is a description…" preamble.
+CAPTION_PROMPT = """You are labeling an image for a personal, offline search index.
+
+Context you may use to identify the subject:
+- filename: "{name}"
+- source account/handle: "{handle}"
+
+Write 1-3 dense, literal sentences. Include: the main subject(s), what they are
+doing, appearance/clothing, the setting, and any visible text, logos or watermarks.
+
+Identity rules (important):
+- The handle often names the person or channel. If the handle plausibly maps to a
+  specific real person and this is a portrait, use that name (e.g. handle
+  "palaktiwarii" -> "Palak Tiwari").
+- If the subject is a recognizable fictional / video-game / anime / movie
+  character, name the character AND the franchise.
+- Do NOT invent a specific celebrity name from looks alone. If you are not
+  reasonably sure, describe the person generically ("a young woman").
+Output ONLY the description. No preamble, no "Here is...", no quotes."""
+
+# Leading token(s) before the first long numeric run in a social-media filename.
+_HANDLE_RE = re.compile(r"^([A-Za-z0-9._]+?)_\d{6,}")
+
+# Defensive cleanup if a model still emits a preamble despite instructions.
+_PREAMBLE_RE = re.compile(r"^\s*Here.*?(?:search index|description)[:.]?\s*", re.I | re.S)
+
+
+def source_handle(filename: str) -> str:
+    """Parse a source handle from a filename, e.g. 'palaktiwarii_1789…' -> 'palaktiwarii'."""
+    m = _HANDLE_RE.match(filename)
+    raw = m.group(1) if m else Path(filename).stem
+    return raw.strip("._")
+
+
+def _clean_caption(text: str) -> str:
+    return _PREAMBLE_RE.sub("", text).strip().strip('"')
 
 
 def _iter_files(cfg: Config) -> Iterator[tuple[Path, str]]:
@@ -65,7 +101,12 @@ def build_index(cfg: Config, reindex: bool = False, verbose: bool = True) -> dic
 
             try:
                 if kind == "image":
-                    content = ollama.generate(cfg.vision_model, CAPTION_PROMPT, images=[sp]).strip()
+                    prompt = CAPTION_PROMPT.format(
+                        name=path.name, handle=source_handle(path.name)
+                    )
+                    content = _clean_caption(
+                        ollama.generate(cfg.vision_model, prompt, images=[sp])
+                    )
                 else:
                     content = extract_text(path).strip()
                 if not content:
