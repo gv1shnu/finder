@@ -17,6 +17,7 @@ from .config import Config
 from .extract import extract_text
 from .llm import Ollama
 from .store import Store
+from .video import extract_frame
 
 # The vision model gets the filename + a parsed source handle as context. This is
 # the single biggest recognition win: filenames like "palaktiwarii_17…​.jpg" carry
@@ -60,10 +61,14 @@ def _clean_caption(text: str) -> str:
     return _PREAMBLE_RE.sub("", text).strip().strip('"')
 
 
-def _iter_files(cfg: Config) -> Iterator[tuple[Path, str]]:
-    """Yield (path, kind) for every indexable file under the scan dirs."""
+def _iter_files(cfg: Config, kinds: set[str] | None = None) -> Iterator[tuple[Path, str]]:
+    """Yield (path, kind) for every indexable file under the scan dirs.
+
+    `kinds` optionally restricts to a subset of {image, video, document}.
+    """
     image_exts = set(cfg.image_exts)
     doc_exts = set(cfg.doc_exts)
+    video_exts = set(cfg.video_exts)
     max_bytes = cfg.max_file_mb * 1024 * 1024
     for root in cfg.scan_dirs:
         base = Path(root).expanduser()
@@ -73,8 +78,11 @@ def _iter_files(cfg: Config) -> Iterator[tuple[Path, str]]:
             if not p.is_file() or p.name.startswith("."):
                 continue
             ext = p.suffix.lower()
-            kind = "image" if ext in image_exts else "document" if ext in doc_exts else None
-            if not kind:
+            kind = ("image" if ext in image_exts
+                    else "document" if ext in doc_exts
+                    else "video" if ext in video_exts
+                    else None)
+            if not kind or (kinds is not None and kind not in kinds):
                 continue
             try:
                 if p.stat().st_size > max_bytes:
@@ -84,12 +92,13 @@ def _iter_files(cfg: Config) -> Iterator[tuple[Path, str]]:
             yield p, kind
 
 
-def build_index(cfg: Config, reindex: bool = False, verbose: bool = True) -> dict:
+def build_index(cfg: Config, reindex: bool = False, verbose: bool = True,
+                kinds: set[str] | None = None) -> dict:
     ollama = Ollama(cfg)
     store = Store()
-    stats = {"images": 0, "documents": 0, "skipped": 0, "errors": 0}
+    stats = {"images": 0, "documents": 0, "videos": 0, "skipped": 0, "errors": 0}
     try:
-        for path, kind in _iter_files(cfg):
+        for path, kind in _iter_files(cfg, kinds):
             sp = str(path)
             try:
                 mtime = path.stat().st_mtime
@@ -100,13 +109,26 @@ def build_index(cfg: Config, reindex: bool = False, verbose: bool = True) -> dic
                 continue
 
             try:
-                if kind == "image":
+                if kind in ("image", "video"):
+                    frame = None
+                    if kind == "video":
+                        frame = extract_frame(path)
+                        if frame is None:
+                            stats["skipped"] += 1
+                            continue
+                        image_path = str(frame)
+                    else:
+                        image_path = sp
                     prompt = CAPTION_PROMPT.format(
                         name=path.name, handle=source_handle(path.name)
                     )
-                    content = _clean_caption(
-                        ollama.generate(cfg.vision_model, prompt, images=[sp])
-                    )
+                    try:
+                        content = _clean_caption(
+                            ollama.generate(cfg.vision_model, prompt, images=[image_path])
+                        )
+                    finally:
+                        if frame is not None:
+                            frame.unlink(missing_ok=True)
                 else:
                     content = extract_text(path).strip()
                 if not content:
@@ -116,7 +138,7 @@ def build_index(cfg: Config, reindex: bool = False, verbose: bool = True) -> dic
                 embed_input = f"{path.name}\n{content}"
                 vec = ollama.embed(embed_input)
                 store.upsert(sp, kind, content, mtime, path.stat().st_size, vec)
-                stats["images" if kind == "image" else "documents"] += 1
+                stats[kind + "s"] += 1
                 if verbose:
                     print(f"  indexed [{kind}] {path.name}", file=sys.stderr)
             except Exception as e:  # never let one file abort the whole run

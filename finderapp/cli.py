@@ -21,7 +21,7 @@ from . import __version__
 from .config import Config, CONFIG_PATH
 from .llm import Ollama, OllamaError
 from .router import parse_plan
-from .handlers.search import handle_find_image, handle_find_document
+from .handlers.search import handle_find_image, handle_find_video, handle_find_document
 from .handlers.apps import handle_open_app
 from .handlers.veracrypt import handle_veracrypt_create
 from .handlers.shell import handle_shell
@@ -31,6 +31,8 @@ def _dispatch(cfg: Config, step: dict, top_k: int, open_top: bool) -> int:
     action = step.get("action", "unknown")
     if action == "find_image":
         return handle_find_image(cfg, step, top_k, open_top)
+    if action == "find_video":
+        return handle_find_video(cfg, step, top_k, open_top)
     if action == "find_document":
         return handle_find_document(cfg, step, top_k, open_top)
     if action == "open_app":
@@ -64,17 +66,20 @@ def _run_request(prompt: str, top_k: int, open_top: bool) -> int:
 
 def _cmd_index(args) -> int:
     cfg = Config.load()
-    print(f"Indexing {len(cfg.scan_dirs)} folder(s): {', '.join(cfg.scan_dirs)}")
+    kinds = None if not args.kind else set(args.kind)
+    scope = f" ({', '.join(sorted(kinds))} only)" if kinds else ""
+    print(f"Indexing {len(cfg.scan_dirs)} folder(s){scope}: {', '.join(cfg.scan_dirs)}")
     from .indexer import build_index
 
     try:
-        stats = build_index(cfg, reindex=args.reindex)
+        stats = build_index(cfg, reindex=args.reindex, kinds=kinds)
     except OllamaError as e:
         print(f"error: {e}", file=sys.stderr)
         return 3
     print(
         f"\nDone. images={stats['images']} documents={stats['documents']} "
-        f"skipped={stats['skipped']} errors={stats['errors']} pruned={stats.get('pruned', 0)}"
+        f"videos={stats.get('videos', 0)} skipped={stats['skipped']} "
+        f"errors={stats['errors']} pruned={stats.get('pruned', 0)}"
     )
     return 0
 
@@ -140,6 +145,9 @@ def main(argv: list[str] | None = None) -> int:
         if argv[0] == "index":
             sub.add_argument("--reindex", action="store_true",
                              help="reprocess every file, ignoring mtimes")
+            sub.add_argument("--kind", action="append",
+                             choices=["image", "video", "document"],
+                             help="restrict to a kind (repeatable); default all")
             return _cmd_index(sub.parse_args(argv[1:]))
         if argv[0] == "status":
             return _cmd_status(sub.parse_args(argv[1:]))

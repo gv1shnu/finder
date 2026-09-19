@@ -14,6 +14,7 @@ from .llm import Ollama
 
 VALID_ACTIONS = {
     "find_image",
+    "find_video",
     "find_document",
     "open_app",
     "veracrypt_create",
@@ -36,7 +37,8 @@ Convert the user's request into a JSON plan of one or more ordered steps.
 Return exactly: {{"steps": [ step, ... ]}} and nothing else.
 
 Each step is an object with an "action" from this list:
-- "find_image":       locate images by visual content.   fields: query, after, before
+- "find_image":       locate images/photos by visual content. fields: query, after, before
+- "find_video":       locate videos/clips by visual content.  fields: query, after, before
 - "find_document":    locate documents by text content.  fields: query, after, before
 - "open_app":         launch an application or game.      fields: app
 - "veracrypt_create": create a VeraCrypt encrypted container. fields: size_gb

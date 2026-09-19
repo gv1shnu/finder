@@ -49,7 +49,7 @@ def _search(cfg: Config, intent: dict, kind: str, top_k: int, open_top: bool) ->
     finally:
         store.close()
 
-    label = "image" if kind == "image" else "document"
+    label = {"image": "image", "video": "video", "document": "document"}.get(kind, kind)
     span = ""
     if intent.get("after") or intent.get("before"):
         span = f" (between {intent.get('after', '…')} and {intent.get('before', '…')})"
@@ -76,6 +76,10 @@ def _search(cfg: Config, intent: dict, kind: str, top_k: int, open_top: bool) ->
 
 def handle_find_image(cfg: Config, intent: dict, top_k: int = 5, open_top: bool = False) -> int:
     return _search(cfg, intent, "image", top_k, open_top)
+
+
+def handle_find_video(cfg: Config, intent: dict, top_k: int = 5, open_top: bool = False) -> int:
+    return _search(cfg, intent, "video", top_k, open_top)
 
 
 def handle_find_document(cfg: Config, intent: dict, top_k: int = 5, open_top: bool = False) -> int:

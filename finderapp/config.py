@@ -58,6 +58,9 @@ class Config:
     doc_exts: list[str] = field(
         default_factory=lambda: [".pdf", ".docx", ".txt", ".md", ".xlsx", ".csv", ".rtf"]
     )
+    video_exts: list[str] = field(
+        default_factory=lambda: [".mp4", ".mov", ".mkv", ".webm", ".avi", ".m4v"]
+    )
 
     # Skip files larger than this (MB) during indexing to stay fast.
     max_file_mb: int = 50
