@@ -1,0 +1,22 @@
+[project]
+name = "finder"
+version = "0.1.0"
+description = "Offline, local, natural-language file & action agent powered by Ollama."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=1.26",
+    "requests>=2.31",
+    "pymupdf>=1.24",
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+]
+
+[project.scripts]
+finder = "finderapp.cli:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools]
+packages = ["finderapp", "finderapp.handlers"]

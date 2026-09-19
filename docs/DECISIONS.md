@@ -1,0 +1,90 @@
+# Design decisions & log
+
+Chronological record of the choices behind finder, why they were made, and what's
+left. Newest notes at the bottom of each section.
+
+## Core requirements (from the brief)
+
+- Natural-language prompts in a Windows/Mac terminal.
+- Four target flows: find image by content, find document by content, open an
+  app, create a VeraCrypt container (prompting for the password).
+- **Completely offline, local, iterative yet efficient.**
+
+## Key decisions
+
+### 1. Local LLM via Ollama for intent routing
+The four flows are too varied for regex/keyword rules (e.g. "50gb", "expense
+tracker of 2025", "kids playing in rain"). A local LLM extracts intent + params
+robustly while staying offline. Ollama is the de-facto local runtime and was
+already installed on the target machine.
+- **Trade-off:** needs Ollama running and a model pulled once. Accepted — it's
+  the only realistic path to robust offline NL understanding.
+
+### 2. Image search via vision-captioning, not CLIP
+CLIP would need `torch`/`open_clip` (heavy, and no Python 3.14 wheels yet). The
+machine already had **gemma3**, a multimodal model that can *see* images. So at
+index time we caption each image with gemma3 and embed the caption. Query-time is
+a normal text-to-text embedding match.
+- **Pro:** zero extra ML deps, fully offline, reuses installed models.
+- **Con:** captioning is slow on a 27B model (one-time cost, incremental after).
+  A smaller multimodal model can be set in config to speed this up.
+
+### 3. Embeddings via `nomic-embed-text` (Ollama)
+Avoids `sentence-transformers`/`torch`. One small model, same runtime as the
+router. Filename is prepended to the text before embedding since names carry
+strong intent signals.
+
+### 4. SQLite + numpy cosine as the vector store
+No extra services; a single file at `~/.finder/index.db`. Full-scan cosine is
+sub-second for personal-scale libraries. Isolated behind `store.py` so it can be
+swapped for an ANN index later without touching handlers.
+
+### 5. Incremental indexing
+Files are keyed by path; re-processed only when mtime changes. Missing files are
+pruned. This makes repeat `finder index` runs cheap ("iterative yet efficient").
+
+### 6. VeraCrypt password handling
+On macOS/Linux we run VeraCrypt's text-mode CLI **without** `--password`, so
+VeraCrypt prompts for it directly — the secret never enters finder's process,
+shell history, or the process list. Windows' Format CLI can't prompt, so there
+the password is read locally via `getpass` (documented caveat). Creation always
+asks for an explicit confirmation first; nothing is created silently.
+
+### 7. Python, cross-platform by `sys.platform`
+Pure-Python + a few well-supported libs (numpy, requests, pymupdf, python-docx,
+openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
+
+## Known limitations / roadmap
+
+- [ ] Image captioning with a 27B model is slow on first index. Recommend/pull a
+      smaller multimodal model (e.g. a `llava`/`gemma3` small variant) as default.
+- [ ] No OCR for scanned PDFs/screenshots yet (text extraction only).
+- [ ] `open_app` fuzzy matching is name-based; no launching by category yet.
+- [ ] More system actions (mount/unmount VeraCrypt, zip, screenshots) could reuse
+      the same router + handler pattern.
+- [ ] Optional ANN index (sqlite-vec/FAISS) once libraries exceed ~100k items.
+- [ ] Unit tests for the router contract and store search.
+
+## v0.1 validation (2026-09-19)
+
+End-to-end tested on the target machine against a synthetic dataset (one
+generated rainy-kids image + an expense-tracker doc + a decoy doc):
+
+- **find_image** — "kids playing in rain" returned the correct image (top hit).
+- **find_document** — "expense tracker of 2025" ranked the budget doc at 82% vs
+  the decoy at 49%.
+- **open_app** — launched Calculator for real; an absent app ("valorant") fails
+  cleanly with no noisy guesses.
+- **veracrypt_create** — detects VeraCrypt's absence and guides the user; the
+  full create/confirm/password flow is implemented (untestable here without the
+  binary installed).
+- Router correctly parsed all four example prompts into the intent contract.
+- Incremental reindex skips unchanged files (skipped=3 on second run).
+
+## Environment notes (target machine, 2026-09-19)
+
+- macOS (Darwin 25.6), Python 3.14, Ollama 0.34.1.
+- Models present: `gemma3:27b`, `gemma3:27b-fiction`, `qwen2.5-coder:32b`,
+  `qwen3.8:27b`. `nomic-embed-text` pulled during setup.
+- VeraCrypt not installed on this machine — the handler detects its absence and
+  guides the user to install it.

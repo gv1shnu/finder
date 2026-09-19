@@ -1,0 +1,9 @@
+#!/usr/bin/env bash
+# Convenience launcher (macOS/Linux) — runs finder from the project venv so you
+# don't have to activate anything. Symlink this into your PATH:
+#   ln -s "$(pwd)/finder" /usr/local/bin/finder
+set -euo pipefail
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+PY="$DIR/.venv/bin/python"
+[ -x "$PY" ] || PY="$(command -v python3)"
+exec "$PY" -m finderapp "$@"
