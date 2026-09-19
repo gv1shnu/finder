@@ -6,6 +6,7 @@ what you meant and does it — without sending anything to the cloud.
 
 ```
 finder "find me the image with kids playing in rain"
+finder "find the video of a sunset over the ocean"
 finder "find the document with my 2025 expense tracker"
 finder "open up valorant"
 finder "create a new veracrypt container with 50gb, ask me for the password"
@@ -23,15 +24,17 @@ local SQLite index. No account, no API key, no network at runtime.
 
 ## Preview
 
-Find an image by what's in it, and a document by what it says:
+Find an image, a video, or a document by its content:
 
 ![find an image by content](docs/previews/find-image.svg)
+![find a video by content](docs/previews/find-video.svg)
 ![find a document by content](docs/previews/find-document.svg)
 
-Chain several actions in one request, and fall back to a confirmed command for
-anything the built-in handlers don't cover:
+Chain several actions in one request; create an encrypted container; and fall
+back to a confirmed command for anything the built-in handlers don't cover:
 
 ![several actions in one request](docs/previews/multi-action.svg)
+![create an encrypted VeraCrypt container](docs/previews/veracrypt.svg)
 ![propose, confirm, run any command](docs/previews/shell-action.svg)
 
 > Previews illustrate typical output. Match scores and paths depend on your own
@@ -44,6 +47,7 @@ anything the built-in handlers don't cover:
 ```
 your prompt ──► planner (local LLM) ──► [ step, step, … ] ──► handlers (in order)
                                                                ├─ find_image      → semantic search over image captions (+date filter)
+                                                               ├─ find_video      → semantic search over video frame captions (+date filter)
                                                                ├─ find_document   → semantic search over document text  (+date filter)
                                                                ├─ open_app        → fuzzy match + launch
                                                                ├─ veracrypt_create→ build command + prompt for password
@@ -56,8 +60,10 @@ your prompt ──► planner (local LLM) ──► [ step, step, … ] ──�
    only free-form-reasoning step; handlers themselves are plain code.
 2. **Semantic index** — `finder index` walks your folders once and builds a
    searchable index:
-   - **Images** are captioned by a local multimodal model (gemma3 *sees* the
-     image), and the caption is embedded.
+   - **Images** are captioned by a local multimodal model (it *sees* the image),
+     and the caption is embedded.
+   - **Videos** get a representative frame extracted (ffmpeg) and captioned the
+     same way, so clips are searchable by content.
    - **Documents** (PDF, docx, xlsx, txt, md, csv) have their text extracted and
      embedded.
    - Embeddings come from a local model (`nomic-embed-text`).
@@ -92,6 +98,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
   > some renders aren't recognized by any offline model, and finder describes
   > them literally rather than guessing.
 - **Python 3.10+**.
+- **[ffmpeg](https://ffmpeg.org)** on PATH — only needed to index videos (frame
+  extraction). Images and documents work without it.
 
 ## Setup
 
@@ -118,7 +126,7 @@ Or install it as a proper command:
 ## First run
 
 ```bash
-finder index          # build the index (first run captions every image — slow once)
+finder index          # build the index (first run captions every image/video — slow once)
 finder status         # see what's indexed and which models are used
 finder "find me the image with kids playing in rain"
 ```
@@ -134,6 +142,7 @@ time changed, so keeping the index fresh is cheap. Run it on a schedule if you l
 |---|---|
 | `finder "<request>"` | Understand and run a natural-language request |
 | `finder index [--reindex]` | Build/update the index (`--reindex` reprocesses everything) |
+| `finder index --kind video` | Index only one kind (`image`/`video`/`document`; repeatable) |
 | `finder status` | Show config + how many items are indexed |
 | `finder config` | Print the config file path |
 | `finder "<request>" --open` | Also reveal the top search result in the file manager |
@@ -148,9 +157,9 @@ scan folders or models:
 {
   "ollama_host": "http://localhost:11434",
   "router_model": "gemma3:27b",
-  "vision_model": "gemma3:27b",
+  "vision_model": "qwen2.5vl:32b",
   "embed_model": "nomic-embed-text",
-  "scan_dirs": ["/Users/you/Pictures", "/Users/you/Documents"],
+  "scan_dirs": ["/Users/you/Pictures", "/Users/you/Documents", "/Users/you/Downloads"],
   "max_file_mb": 50
 }
 ```
@@ -166,5 +175,7 @@ The index database is at `~/.finder/index.db`. Delete it to start fresh.
 
 ## Status
 
-v0.1 — supports the four flows above. See [docs/DECISIONS.md](docs/DECISIONS.md)
-for the roadmap and known limitations.
+Working: semantic search over **images, videos, and documents** (with date
+filters), multi-action requests, cross-platform app launching, VeraCrypt
+container creation, and a general confirm-then-run `shell` action. See
+[docs/DECISIONS.md](docs/DECISIONS.md) for the roadmap and known limitations.

@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 from ..config import Config
-from ..platform import IS_MAC, IS_WIN
+from ..platform import IS_WIN
 
 
 def _find_binary() -> str | None:

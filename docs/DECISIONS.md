@@ -103,7 +103,18 @@ resident at once). Smaller hardware should set `qwen2.5vl:7b` or reuse
 beat — gemma3+handle, confirming that case is a training-data ceiling, not a
 model-size one.
 
-### 11. Python, cross-platform by `sys.platform`
+### 11. Video search by single-frame captioning
+Videos are made searchable by extracting one representative frame (ffmpeg, ~25%
+into the clip) and captioning it with the vision model, exactly like an image
+(handle context included). Stored as `kind='video'` and matched by the new
+`find_video` action. `finder index --kind video` scopes a run to one media type.
+- **Why one frame:** fully offline, fast (~10s/clip), and a good proxy for "what
+  is this clip about". Trade-off: an unrepresentative poster frame can mislead
+  (e.g. a meme title card). Multi-frame sampling is the obvious next step.
+- **Dependency:** ffmpeg is required only for video; images/documents are
+  unaffected if it's absent (`video.extract_frame` returns None → file skipped).
+
+### 12. Python, cross-platform by `sys.platform`
 Pure-Python + a few well-supported libs (numpy, requests, pymupdf, python-docx,
 openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
 
@@ -114,7 +125,8 @@ openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
 - [ ] Fine-grained recognition of fictional/game/anime characters is limited by
       the vision model. Evaluate `llama3.2-vision` / `qwen2.5vl` as the default
       `vision_model`; consider a two-pass "identify then describe" for portraits.
-- [ ] Videos in scan dirs are currently skipped (no frame captioning yet).
+- [x] Videos are indexed via single-frame captioning (see decision 11).
+- [ ] Multi-frame video sampling for better recall (currently one frame/clip).
 - [ ] No OCR for scanned PDFs/screenshots yet (text extraction only).
 - [ ] `open_app` fuzzy matching is name-based; no launching by category yet.
 - [ ] More system actions (mount/unmount VeraCrypt, zip, screenshots) could reuse

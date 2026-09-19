@@ -11,8 +11,9 @@ Every component is local.
 | `finderapp/config.py` | Load/save `~/.finder/config.json`; defaults for scan dirs, models. |
 | `finderapp/llm.py` | Ollama client: `generate` (text + vision), `embed`, JSON parsing. |
 | `finderapp/router.py` | Prompt → ordered list of validated step objects (the plan). |
-| `finderapp/indexer.py` | Walk folders, caption images, extract doc text, embed, store. |
+| `finderapp/indexer.py` | Walk folders, caption images/video frames, extract doc text, embed, store. |
 | `finderapp/extract.py` | Per-filetype text extraction (PDF/docx/xlsx/txt/…). |
+| `finderapp/video.py` | Extract a representative video frame via ffmpeg for captioning. |
 | `finderapp/store.py` | SQLite vector store + numpy cosine search. |
 | `finderapp/platform.py` | Cross-platform app launch + "reveal in file manager". |
 | `finderapp/handlers/` | One module per action (`search`, `apps`, `veracrypt`, `shell`). |
@@ -36,7 +37,7 @@ Per-action fields:
 
 | action | fields |
 |---|---|
-| `find_image` / `find_document` | `query`, optional `after`/`before` (YYYY-MM-DD) |
+| `find_image` / `find_video` / `find_document` | `query`, optional `after`/`before` (YYYY-MM-DD) |
 | `open_app` | `app` |
 | `veracrypt_create` | `size_gb` (prompts for the password itself) |
 | `shell` | `task` — a plain description of any other job |
@@ -60,6 +61,7 @@ testable code — the model proposes, a human approves, plain code executes.
 for each file under scan_dirs:
     if mtime unchanged since last run: skip          # incremental
     if image:  caption = vision_model.describe(image)
+    if video:  caption = vision_model.describe(extract_frame(file))
     else:      caption = extract_text(file)
     vector = embed_model(filename + "\n" + caption)
     store.upsert(path, kind, caption, mtime, size, vector)
@@ -72,6 +74,10 @@ prune rows whose file no longer exists
   is told not to invent celebrity names — this fixes identity hallucination for
   files whose names carry a subject (e.g. `palaktiwarii_…jpg`). Fine-grained
   character recognition remains bounded by the vision model's knowledge.
+- **Videos** are indexed by captioning one representative frame (`video.py`
+  seeks ~25% in via ffmpeg). Cheap and offline, but single-frame — a clip whose
+  poster frame is unrepresentative can be mis-captioned; multi-frame sampling is
+  a roadmap item.
 - **Filename is prepended** to the embed input because names carry intent
   (`expense_tracker_2025.xlsx`).
 - **Text is capped** (`extract.MAX_CHARS`) so one huge file can't dominate and
