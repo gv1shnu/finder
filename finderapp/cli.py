@@ -96,7 +96,8 @@ def _cmd_status(_args) -> int:
     print(f"ollama:      {cfg.ollama_host}")
     print(f"models:      router={cfg.router_model} vision={cfg.vision_model} embed={cfg.embed_model}")
     print(f"scan dirs:   {', '.join(cfg.scan_dirs) or '(none)'}")
-    print(f"indexed:     images={counts.get('image', 0)} documents={counts.get('document', 0)}")
+    print(f"indexed:     images={counts.get('image', 0)} "
+          f"videos={counts.get('video', 0)} documents={counts.get('document', 0)}")
     return 0
 
 
