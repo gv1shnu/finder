@@ -20,34 +20,46 @@ import sys
 from . import __version__
 from .config import Config, CONFIG_PATH
 from .llm import Ollama, OllamaError
-from .router import parse_intent
+from .router import parse_plan
 from .handlers.search import handle_find_image, handle_find_document
 from .handlers.apps import handle_open_app
 from .handlers.veracrypt import handle_veracrypt_create
+from .handlers.shell import handle_shell
+
+
+def _dispatch(cfg: Config, step: dict, top_k: int, open_top: bool) -> int:
+    action = step.get("action", "unknown")
+    if action == "find_image":
+        return handle_find_image(cfg, step, top_k, open_top)
+    if action == "find_document":
+        return handle_find_document(cfg, step, top_k, open_top)
+    if action == "open_app":
+        return handle_open_app(cfg, step)
+    if action == "veracrypt_create":
+        return handle_veracrypt_create(cfg, step)
+    if action == "shell":
+        return handle_shell(cfg, step)
+    print("Sorry, I couldn't map that part of the request to an action.")
+    return 1
 
 
 def _run_request(prompt: str, top_k: int, open_top: bool) -> int:
     cfg = Config.load()
     ollama = Ollama(cfg)
     try:
-        intent = parse_intent(ollama, prompt)
+        plan = parse_plan(ollama, prompt)
     except OllamaError as e:
         print(f"error: {e}", file=sys.stderr)
         return 3
 
-    action = intent.get("action", "unknown")
-    if action == "find_image":
-        return handle_find_image(cfg, intent, top_k, open_top)
-    if action == "find_document":
-        return handle_find_document(cfg, intent, top_k, open_top)
-    if action == "open_app":
-        return handle_open_app(cfg, intent)
-    if action == "veracrypt_create":
-        return handle_veracrypt_create(cfg, intent)
-
-    print("Sorry, I couldn't map that request to an action.")
-    print("I can find images/documents, open apps, or create a VeraCrypt container.")
-    return 1
+    multi = len(plan) > 1
+    worst = 0
+    for i, step in enumerate(plan, 1):
+        if multi:
+            print(f"\n─── step {i}/{len(plan)}: {step.get('action')} ───")
+        rc = _dispatch(cfg, step, top_k, open_top)
+        worst = worst or rc  # remember the first non-zero, but keep going
+    return worst
 
 
 def _cmd_index(args) -> int:

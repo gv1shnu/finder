@@ -70,10 +70,17 @@ class Store:
         return {kind: n for kind, n in rows}
 
     # --- search ---
-    def search(self, query_vec: list[float], kind: str, top_k: int = 5) -> list[dict]:
-        rows = self.conn.execute(
-            "SELECT path, content, embedding FROM items WHERE kind=?", (kind,)
-        ).fetchall()
+    def search(self, query_vec: list[float], kind: str, top_k: int = 5,
+               date_from: float | None = None, date_to: float | None = None) -> list[dict]:
+        sql = "SELECT path, content, embedding FROM items WHERE kind=?"
+        params: list = [kind]
+        if date_from is not None:
+            sql += " AND mtime >= ?"
+            params.append(date_from)
+        if date_to is not None:
+            sql += " AND mtime <= ?"
+            params.append(date_to)
+        rows = self.conn.execute(sql, params).fetchall()
         if not rows:
             return []
         q = np.asarray(query_vec, dtype=np.float32)

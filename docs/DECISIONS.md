@@ -50,7 +50,31 @@ shell history, or the process list. Windows' Format CLI can't prompt, so there
 the password is read locally via `getpass` (documented caveat). Creation always
 asks for an explicit confirmation first; nothing is created silently.
 
-### 7. Python, cross-platform by `sys.platform`
+### 7. Plans, not single intents (multi-action requests)
+A request often bundles actions ("find my photoshoot on jan 2026 **and** open
+paint"). The router now returns an ordered list of steps and the CLI runs them in
+sequence, continuing past a failed step so later actions still happen. Added
+after the initial single-intent version proved too narrow.
+
+### 8. A general `shell` action — "not just the four things"
+finder must not be capped at a fixed menu. Anything the specialized handlers
+don't cover becomes a `shell` step: the local LLM proposes one OS-appropriate
+command, which is always shown (with a risk flag + explanation) and only run
+after explicit confirmation (default no). This is arbitrary command execution by
+design, but every side effect is gated behind a human approving the exact
+command — consistent with "confirm before irreversible/system actions". VeraCrypt
+keeps its own handler rather than folding into `shell`, purely for the safer
+password UX (VeraCrypt prompts directly; the secret never enters finder).
+
+### 9. Date-filtered search
+Temporal phrases ("from jan 2026") are parsed by the planner into `after`/`before`
+YYYY-MM-DD bounds and applied as an mtime range in `store.search`. Semantic text
+and time constraint are handled separately so either can be used alone.
+- **Limitation:** filtering is on file mtime, not photo EXIF capture date — good
+  enough for "files from that month" but not authoritative for when a photo was
+  *taken*. EXIF-based dating is on the roadmap.
+
+### 10. Python, cross-platform by `sys.platform`
 Pure-Python + a few well-supported libs (numpy, requests, pymupdf, python-docx,
 openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
 
@@ -80,6 +104,20 @@ generated rainy-kids image + an expense-tracker doc + a decoy doc):
   binary installed).
 - Router correctly parsed all four example prompts into the intent contract.
 - Incremental reindex skips unchanged files (skipped=3 on second run).
+
+## v0.2 validation (2026-09-19)
+
+Added multi-action plans, the general `shell` action, and date-filtered search:
+
+- **Compound prompt** — "find my photoshoot on jan 2026, and open the calculator"
+  ran as two steps: the Jan-2026-filtered image search returned the photo, then
+  Calculator launched.
+- **Date filter** — the same query scoped to March 2026 correctly returned no
+  matches; scoping to Jan 2026 matched.
+- **`shell` action** — "create an empty file …" was proposed, confirmed, and
+  executed (file created); "delete everything in …" was flagged RISKY and, when
+  declined, skipped without running.
+- Planner no longer emits a spurious extra step for the VeraCrypt password.
 
 ## Environment notes (target machine, 2026-09-19)
 

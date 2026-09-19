@@ -9,7 +9,14 @@ finder "find me the image with kids playing in rain"
 finder "find the document with my 2025 expense tracker"
 finder "open up valorant"
 finder "create a new veracrypt container with 50gb, ask me for the password"
+finder "find my photoshoot from jan 2026, and open paint"   # multiple actions
+finder "zip all the pdfs in my Downloads into archive.zip"   # anything else
 ```
+
+Requests can contain **several actions at once**, can be **filtered by date**,
+and aren't limited to a fixed menu — anything the built-in handlers don't cover
+falls through to a general step that proposes a command, shows it to you, and
+runs it only after you confirm.
 
 Everything runs against a **local [Ollama](https://ollama.com) server** and a
 local SQLite index. No account, no API key, no network at runtime.
@@ -19,15 +26,18 @@ local SQLite index. No account, no API key, no network at runtime.
 ## How it works
 
 ```
-your prompt ──► router (local LLM) ──► {action, params} ──► handler
-                                                             ├─ find_image      → semantic search over image captions
-                                                             ├─ find_document   → semantic search over document text
-                                                             ├─ open_app        → fuzzy match + launch
-                                                             └─ veracrypt_create→ build command + prompt for password
+your prompt ──► planner (local LLM) ──► [ step, step, … ] ──► handlers (in order)
+                                                               ├─ find_image      → semantic search over image captions (+date filter)
+                                                               ├─ find_document   → semantic search over document text  (+date filter)
+                                                               ├─ open_app        → fuzzy match + launch
+                                                               ├─ veracrypt_create→ build command + prompt for password
+                                                               └─ shell           → propose a command, confirm, run  (the "anything" hatch)
 ```
 
-1. **Router** — a local LLM (default `gemma3:27b`) converts your free-form
-   request into a small, validated JSON intent. This is the only free-form step.
+1. **Planner** — a local LLM (default `gemma3:27b`) converts your free-form
+   request into an ordered list of validated JSON steps. A single request can
+   produce several steps ("find … *and* open …"), each run in turn. This is the
+   only free-form-reasoning step; handlers themselves are plain code.
 2. **Semantic index** — `finder index` walks your folders once and builds a
    searchable index:
    - **Images** are captioned by a local multimodal model (gemma3 *sees* the
@@ -35,9 +45,12 @@ your prompt ──► router (local LLM) ──► {action, params} ──► ha
    - **Documents** (PDF, docx, xlsx, txt, md, csv) have their text extracted and
      embedded.
    - Embeddings come from a local model (`nomic-embed-text`).
-3. **Search** embeds your query and ranks index entries by cosine similarity.
-4. **Actions** (`open_app`, `veracrypt_create`) are handled with plain,
-   cross-platform OS calls.
+3. **Search** embeds your query and ranks index entries by cosine similarity,
+   optionally narrowed to a date range ("from jan 2026").
+4. **Actions** — `open_app` and `veracrypt_create` use plain cross-platform OS
+   calls; anything else becomes a `shell` step: a local LLM proposes one command
+   for your OS, finder shows it (flagging risky ones) and runs it only after you
+   confirm.
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
 [docs/DECISIONS.md](docs/DECISIONS.md) for why it's built this way.

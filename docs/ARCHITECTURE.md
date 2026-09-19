@@ -10,29 +10,49 @@ Every component is local.
 | `finderapp/cli.py` | Argument parsing, command dispatch, entry point (`finder`). |
 | `finderapp/config.py` | Load/save `~/.finder/config.json`; defaults for scan dirs, models. |
 | `finderapp/llm.py` | Ollama client: `generate` (text + vision), `embed`, JSON parsing. |
-| `finderapp/router.py` | Prompt → validated intent JSON via the router model. |
+| `finderapp/router.py` | Prompt → ordered list of validated step objects (the plan). |
 | `finderapp/indexer.py` | Walk folders, caption images, extract doc text, embed, store. |
 | `finderapp/extract.py` | Per-filetype text extraction (PDF/docx/xlsx/txt/…). |
 | `finderapp/store.py` | SQLite vector store + numpy cosine search. |
 | `finderapp/platform.py` | Cross-platform app launch + "reveal in file manager". |
-| `finderapp/handlers/` | One module per action (`search`, `apps`, `veracrypt`). |
+| `finderapp/handlers/` | One module per action (`search`, `apps`, `veracrypt`, `shell`). |
 
-## The intent contract
+## The plan contract
 
-The router returns exactly one JSON object:
+The planner (`router.parse_plan`) returns an **ordered list of steps** so one
+request can trigger several actions ("find my photoshoot *and* open paint"):
 
 ```json
 {
-  "action": "find_image | find_document | open_app | veracrypt_create | unknown",
-  "query":  "search text (find_* only)",
-  "app":    "application name (open_app only)",
-  "size_gb": 50,
-  "ask_password": true
+  "steps": [
+    { "action": "find_image", "query": "photoshoot",
+      "after": "2026-01-01", "before": "2026-01-31" },
+    { "action": "open_app", "app": "paint" }
+  ]
 }
 ```
 
-Keeping the LLM's output constrained to this shape means the rest of the system
-is ordinary, testable code — the model never executes anything directly.
+Per-action fields:
+
+| action | fields |
+|---|---|
+| `find_image` / `find_document` | `query`, optional `after`/`before` (YYYY-MM-DD) |
+| `open_app` | `app` |
+| `veracrypt_create` | `size_gb` (prompts for the password itself) |
+| `shell` | `task` — a plain description of any other job |
+| `unknown` | — |
+
+`cli._run_request` dispatches each step in order, printing a step header when
+there is more than one, and continues even if an earlier step fails (so "open
+paint" still runs when the search finds nothing).
+
+**Why a `shell` action.** finder is not limited to a fixed menu. Anything the
+specific handlers don't cover becomes a `shell` step: `handlers/shell.py` asks
+the local LLM for a single OS-appropriate command, prints it with a risk flag and
+one-line explanation, and executes it **only after an explicit confirmation**
+(default no; destructive commands get a stronger prompt). Keeping the LLM's
+output constrained to this contract means the rest of the system is ordinary,
+testable code — the model proposes, a human approves, plain code executes.
 
 ## Indexing pipeline
 
