@@ -30,15 +30,24 @@ def extract_text(path: Path) -> str:
 
 
 def _pdf(path: Path) -> str:
-    import pymupdf as fitz
+    from pypdf import PdfReader
 
     out: list[str] = []
-    with fitz.open(path) as doc:
-        for page in doc:
-            out.append(page.get_text())
-            if sum(len(x) for x in out) > MAX_CHARS:
+    total = 0
+    with PdfReader(path) as reader:
+        for page in reader.pages:
+            try:
+                text = page.extract_text()
+            except Exception:
+                continue  # keep the readable pages of a partly damaged file
+            if not text.strip():
+                continue  # scanned pages have no text
+            out.append(text)
+            total += len(text)
+            if total > MAX_CHARS:
                 break
-    return "".join(out)[:MAX_CHARS]
+    # Odd fonts can yield lone surrogates, which SQLite cannot store.
+    return "\n".join(out)[:MAX_CHARS].encode("utf-8", "ignore").decode("utf-8")
 
 
 def _docx(path: Path) -> str:

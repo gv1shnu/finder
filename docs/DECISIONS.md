@@ -115,7 +115,7 @@ into the clip) and captioning it with the vision model, exactly like an image
   unaffected if it's absent (`video.extract_frame` returns None → file skipped).
 
 ### 12. Python, cross-platform by `sys.platform`
-Pure-Python + a few well-supported libs (numpy, requests, pymupdf, python-docx,
+Pure-Python + a few well-supported libs (numpy, requests, pypdf, python-docx,
 openpyxl). OS specifics funnel through `platform.py` and the veracrypt handler.
 
 ## Known limitations / roadmap

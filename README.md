@@ -179,3 +179,7 @@ Working: semantic search over **images, videos, and documents** (with date
 filters), multi-action requests, cross-platform app launching, VeraCrypt
 container creation, and a general confirm-then-run `shell` action. See
 [docs/DECISIONS.md](docs/DECISIONS.md) for the roadmap and known limitations.
+
+## License
+
+[MIT](LICENSE)
