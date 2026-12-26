@@ -1,6 +1,7 @@
-# finder
+# Local File Agent
 
-An **offline, local, natural-language agent** for your files and desktop. Type a
+An **offline, local, natural-language agent** for your files and desktop, run with
+the `finder` command. Type a
 plain-English request in your terminal (macOS or Windows) and finder figures out
 what you meant and does it — without sending anything to the cloud.
 
