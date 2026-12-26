@@ -76,7 +76,7 @@ and time constraint are handled separately so either can be used alone.
 
 ### 10. Recognition: feed filename/handle context, forbid guessed names
 The vision model, given only pixels, hallucinated identities — e.g. captioning a
-photo from the `palaktiwarii` account as "Kiara Advani". The filename carries a
+portrait with the name of a different, unrelated celebrity. The filename carries a
 reliable signal we were already using for embeddings but not for captioning. So
 the captioner now receives the filename and a parsed **source handle**
 (`indexer.source_handle`), and the prompt: (a) may map a handle to a real person
@@ -84,10 +84,9 @@ for portraits, (b) may name a recognizable fictional/game/anime character +
 franchise, (c) must NOT invent a celebrity name from looks alone — describe
 generically when unsure. The old "Here is a description…" preamble is also
 banned and stripped defensively.
-- **Verified:** `palaktiwarii_…jpg` now captions as "Palak Tiwari" (was "Kiara
-  Advani").
+- **Verified:** that portrait now gets the name its own filename carries.
 - **Limitation (model ceiling):** niche character recognition still fails —
-  `maskedandrewgaming_…jpg` (a Resident Evil "Jill" render) is described as a
+  a Resident Evil "Jill" render is described as a
   generic gym scene. Empirically this is NOT fixed by a bigger model:
   `qwen2.5vl:32b` gives the same literal caption and, asked outright "is this a
   recognizable game character?", answers "Unsure". Since finder deliberately

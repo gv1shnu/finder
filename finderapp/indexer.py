@@ -20,7 +20,7 @@ from .store import Store
 from .video import extract_frame
 
 # The vision model gets the filename + a parsed source handle as context. This is
-# the single biggest recognition win: filenames like "palaktiwarii_17…​.jpg" carry
+# the single biggest recognition win: filenames like "janedoe_17…​.jpg" carry
 # a reliable identity signal that pixels alone make the model guess (and often get
 # wrong, e.g. inventing a different celebrity). We also forbid fabricating a name
 # from looks, and forbid the "Here is a description…" preamble.
@@ -36,7 +36,7 @@ doing, appearance/clothing, the setting, and any visible text, logos or watermar
 Identity rules (important):
 - The handle often names the person or channel. If the handle plausibly maps to a
   specific real person and this is a portrait, use that name (e.g. handle
-  "palaktiwarii" -> "Palak Tiwari").
+  "janedoe" -> "Jane Doe").
 - If the subject is a recognizable fictional / video-game / anime / movie
   character, name the character AND the franchise.
 - Do NOT invent a specific celebrity name from looks alone. If you are not
@@ -51,7 +51,7 @@ _PREAMBLE_RE = re.compile(r"^\s*Here.*?(?:search index|description)[:.]?\s*", re
 
 
 def source_handle(filename: str) -> str:
-    """Parse a source handle from a filename, e.g. 'palaktiwarii_1789…' -> 'palaktiwarii'."""
+    """Parse a source handle from a filename, e.g. 'janedoe_1789…' -> 'janedoe'."""
     m = _HANDLE_RE.match(filename)
     raw = m.group(1) if m else Path(filename).stem
     return raw.strip("._")

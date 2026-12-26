@@ -93,8 +93,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
   choice in the config (see below). Any Ollama multimodal model works.
 
   > Recognition note: feeding the filename/handle as context lets the captioner
-  > name real people from portraits (e.g. an account `palaktiwarii` → "Palak
-  > Tiwari"). Fine-grained fictional/game-character ID is bounded by the model —
+  > use the name a file already carries (e.g. an account `janedoe` → "Jane
+  > Doe"). Fine-grained fictional/game-character ID is bounded by the model —
   > some renders aren't recognized by any offline model, and finder describes
   > them literally rather than guessing.
 - **Python 3.10+**.

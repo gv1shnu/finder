@@ -72,7 +72,7 @@ prune rows whose file no longer exists
   (not the pixels) is what gets embedded and searched. The captioner is given the
   filename and a parsed **source handle** (`indexer.source_handle`) as context and
   is told not to invent celebrity names — this fixes identity hallucination for
-  files whose names carry a subject (e.g. `palaktiwarii_…jpg`). Fine-grained
+  files whose names carry a subject (e.g. `janedoe_…jpg`). Fine-grained
   character recognition remains bounded by the vision model's knowledge.
 - **Videos** are indexed by captioning one representative frame (`video.py`
   seeks ~25% in via ffmpeg). Cheap and offline, but single-frame — a clip whose
