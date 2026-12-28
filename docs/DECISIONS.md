@@ -110,7 +110,7 @@ into the clip) and captioning it with the vision model, exactly like an image
 - **Why one frame:** fully offline, fast (~10s/clip), and a good proxy for "what
   is this clip about". Trade-off: an unrepresentative poster frame can mislead
   (e.g. a meme title card). Multi-frame sampling is the obvious next step.
-- **Dependency:** ffmpeg is required only for video; images/documents are
+- **Dependency:** ffmpeg (bundled through imageio-ffmpeg) is used only for video; images/documents are
   unaffected if it's absent (`video.extract_frame` returns None → file skipped).
 
 ### 12. Python, cross-platform by `sys.platform`

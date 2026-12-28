@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# Convenience launcher (macOS/Linux) — runs finder from the project venv so you
-# don't have to activate anything. Symlink this into your PATH:
+# Launcher (macOS/Linux): runs finder from the installer's Python or the project venv,
+# from any folder. Symlink this into your PATH:
 #   ln -s "$(pwd)/finder" /usr/local/bin/finder
 set -euo pipefail
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PY="$DIR/.venv/bin/python"
+SELF="${BASH_SOURCE[0]}"
+while [ -L "$SELF" ]; do
+  LINK="$(readlink "$SELF")"
+  case "$LINK" in /*) SELF="$LINK" ;; *) SELF="$(dirname "$SELF")/$LINK" ;; esac
+done
+DIR="$(cd "$(dirname "$SELF")" && pwd)"
+export PYTHONPATH="$DIR"
+PY="$DIR/runtime/python/bin/python3"
+[ -x "$PY" ] || PY="$DIR/.venv/bin/python"
 [ -x "$PY" ] || PY="$(command -v python3)"
 exec "$PY" -m finderapp "$@"

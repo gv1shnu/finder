@@ -6,3 +6,4 @@ build/
 dist/
 # local user data (index db, config) never lives in the repo
 .finder/
+runtime/

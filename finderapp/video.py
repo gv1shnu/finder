@@ -2,37 +2,46 @@
 
 Videos are indexed by captioning one frame (a cheap, offline proxy for their
 visual content). We seek to ~25% of the duration to skip intros/black frames,
-falling back to the first frame for very short or unprobeable clips. Requires
-ffmpeg/ffprobe on PATH.
+falling back to the first frame for very short or unprobeable clips. Uses
+ffmpeg from PATH, or the copy that comes with the imageio-ffmpeg package.
 """
 from __future__ import annotations
 
+import re
 import shutil
 import subprocess
 import tempfile
 from pathlib import Path
 
-HAVE_FFMPEG = shutil.which("ffmpeg") is not None
-HAVE_FFPROBE = shutil.which("ffprobe") is not None
+
+def _find_ffmpeg() -> str | None:
+    if found := shutil.which("ffmpeg"):
+        return found
+    try:
+        import imageio_ffmpeg
+
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except (ImportError, RuntimeError):
+        return None
+
+
+FFMPEG = _find_ffmpeg()
 
 
 def _duration(path: Path) -> float | None:
-    if not HAVE_FFPROBE:
-        return None
+    """Seconds, read from the summary `ffmpeg -i` prints (so ffprobe isn't needed)."""
     try:
-        out = subprocess.run(
-            ["ffprobe", "-v", "error", "-show_entries", "format=duration",
-             "-of", "default=noprint_wrappers=1:nokey=1", str(path)],
-            capture_output=True, text=True, timeout=20,
-        )
-        return float(out.stdout.strip())
-    except (ValueError, subprocess.SubprocessError):
+        out = subprocess.run([FFMPEG, "-hide_banner", "-i", str(path)],
+                             capture_output=True, timeout=20)
+    except subprocess.SubprocessError:
         return None
+    m = re.search(rb"Duration: (\d+):(\d+):(\d+\.?\d*)", out.stderr)
+    return int(m[1]) * 3600 + int(m[2]) * 60 + float(m[3]) if m else None
 
 
 def extract_frame(path: Path) -> Path | None:
     """Write one JPEG frame to a temp file and return its path (caller deletes)."""
-    if not HAVE_FFMPEG:
+    if FFMPEG is None:
         return None
     seek = 0.0
     dur = _duration(path)
@@ -41,7 +50,7 @@ def extract_frame(path: Path) -> Path | None:
     tmp = Path(tempfile.mkstemp(prefix="finder_frame_", suffix=".jpg")[1])
     try:
         r = subprocess.run(
-            ["ffmpeg", "-ss", f"{seek:.2f}", "-i", str(path),
+            [FFMPEG, "-ss", f"{seek:.2f}", "-i", str(path),
              "-frames:v", "1", "-q:v", "3", "-y", str(tmp)],
             capture_output=True, timeout=60,
         )

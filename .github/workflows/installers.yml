@@ -1,0 +1,113 @@
+name: Installers
+
+# Builds the setup downloads, installs them from scratch on a real Mac and a real Windows
+# machine, uses the app, and (when started by hand with "publish") makes the release.
+on:
+  push:
+    branches: ["installers"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release if every test passes
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  NO_PAUSE: "1"
+  PYTHONUTF8: "1"
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 setup/package.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: setup
+          path: dist/*.zip
+
+  macos:
+    needs: package
+    runs-on: macos-15
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: repo}
+      - uses: actions/download-artifact@v4
+        with: {name: setup}
+      - name: Install
+        run: |
+          ditto -xk Finder-*-macOS-setup.zip "$HOME/My Apps"
+          "$HOME/My Apps/Finder/Install Finder (macOS).command"
+      - name: Install again (must skip finished work)
+        run: |
+          time "$HOME/My Apps/Finder/Install Finder (macOS).command"
+      - name: Use the app
+        run: |
+          pkill ollama || true
+          "$HOME/My Apps/Finder/runtime/python/bin/python3" repo/setup/smoke_test.py "$HOME/My Apps/Finder"
+      - name: The command works in a new terminal, from any folder
+        run: cd / && zsh -lc 'which finder && finder --version'
+      - if: always()
+        run: tail -40 "$HOME/My Apps/Finder/runtime/ollama-server.log"; df -h /
+
+  windows:
+    needs: package
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {path: repo}
+      - uses: actions/download-artifact@v4
+        with: {name: setup}
+      - name: Install
+        shell: pwsh
+        run: |
+          Expand-Archive (Get-Item Finder-*-Windows-setup.zip) "$HOME\My Apps"
+          & "$HOME\My Apps\Finder\Install Finder (Windows).bat"
+          exit $LASTEXITCODE
+      - name: Install again (must skip finished work)
+        shell: pwsh
+        run: |
+          & "$HOME\My Apps\Finder\Install Finder (Windows).bat"
+          exit $LASTEXITCODE
+      - name: Use the app
+        shell: pwsh
+        run: |
+          taskkill /IM ollama.exe /F
+          & "$HOME\My Apps\Finder\runtime\python\python.exe" repo/setup/smoke_test.py "$HOME\My Apps\Finder"
+          exit $LASTEXITCODE
+      - name: The command works in a new terminal, from any folder
+        shell: pwsh
+        run: |
+          $env:Path = [Environment]::GetEnvironmentVariable('Path', 'User')
+          cd C:\
+          & "$env:SystemRoot\System32\cmd.exe" /c "finder --version"
+          exit $LASTEXITCODE
+      - if: always()
+        shell: pwsh
+        run: |
+          $root = "$HOME\My Apps\Finder"
+          Get-Content "$root\runtime\ollama-server.log" -Tail 40
+          "Longest path inside the folder: " + ((Get-ChildItem $root -Recurse -File).FullName | ForEach-Object { $_.Length - $root.Length } | Measure-Object -Maximum).Maximum
+
+  release:
+    if: github.event_name == 'workflow_dispatch' && inputs.publish
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {name: setup, path: dist}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/__version__ = "\(.*\)"/\1/p' finderapp/__init__.py)
+          (cd dist && sha256sum *.zip > SHA256SUMS.txt)
+          gh release create "v$VERSION" dist/* --target "$GITHUB_SHA" --title "Finder $VERSION" --notes-file setup/release-notes.md

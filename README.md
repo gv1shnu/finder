@@ -86,9 +86,38 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
 
 ---
 
-## Requirements
+## Install
 
-- **[Ollama](https://ollama.com)** running locally (`ollama serve`).
+Download the setup zip for your computer from the [latest release](https://github.com/gv1shnu/finder/releases/latest) and unzip it where you want to keep the app.
+
+| | Mac | Windows |
+|---|---|---|
+| Needs | Apple silicon (M1 or newer), macOS 14+ | 64-bit Windows 10 or 11 |
+| 1. Install | Double-click **Install Finder (macOS).command** | Double-click **Install Finder (Windows).bat** |
+| 2. Open | Double-click **Start Finder (macOS).command** | Double-click **Start Finder (Windows).bat** |
+
+The installer downloads everything the app needs: Python, the libraries, [Ollama](https://ollama.com) (unless you already have it) and the AI models. It picks models that suit your computer:
+
+| Memory (Mac) or NVIDIA graphics memory (Windows) | Models | Download |
+|---|---|---|
+| Mac 48 GB, Windows 24 GB | `gemma3:27b`, `qwen2.5vl:32b` | about 38 GB |
+| Mac 24 GB, Windows 12 GB | `gemma3:12b`, `qwen2.5vl:7b` | about 15 GB |
+| Anything less | `gemma3:4b` | about 4 GB |
+
+If a download stops, run the installer again and it carries on from there.
+
+**The first time, your computer will warn you**, because the installers aren't signed. On a Mac, open System Settings > Privacy & Security and click **Open Anyway**. On Windows, click **More info**, then **Run anyway**.
+
+After installing, the `finder` command also works in any new terminal window. If you move the folder later, run the installer again.
+
+
+**To remove it**, delete the folder. The AI models are kept by Ollama: `ollama list` shows them and `ollama rm <name>` deletes one.
+
+## Run from source
+
+You need:
+
+- **[Ollama](https://ollama.com)** installed. finder starts it when needed.
 - Models pulled once (needs internet only for the pull):
   ```bash
   ollama pull gemma3:27b          # router — natural-language intent parsing
@@ -105,10 +134,8 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for details and
   > some renders aren't recognized by any offline model, and finder describes
   > them literally rather than guessing.
 - **Python 3.10+**.
-- **[ffmpeg](https://ffmpeg.org)** on PATH — only needed to index videos (frame
-  extraction). Images and documents work without it.
 
-## Setup
+ffmpeg, used to index videos, comes with the libraries.
 
 ```bash
 cd finder
@@ -152,6 +179,7 @@ time changed, so keeping the index fresh is cheap. Run it on a schedule if you l
 | `finder index --kind video` | Index only one kind (`image`/`video`/`document`; repeatable) |
 | `finder status` | Show config + how many items are indexed |
 | `finder config` | Print the config file path |
+| `finder --interactive` | Keep asking for requests until you type `quit` |
 | `finder "<request>" --open` | Also reveal the top search result in the file manager |
 | `finder "<request>" --top 10` | Return more search results |
 

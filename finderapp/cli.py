@@ -15,12 +15,14 @@ Examples:
 from __future__ import annotations
 
 import argparse
+import shlex
 import sys
 
 from . import __version__
 from .config import Config, CONFIG_PATH
 from .llm import Ollama, OllamaError
 from .router import parse_plan
+from .server import ensure_running
 from .handlers.search import handle_find_image, handle_find_video, handle_find_document
 from .handlers.apps import handle_open_app
 from .handlers.veracrypt import handle_veracrypt_create
@@ -48,6 +50,7 @@ def _dispatch(cfg: Config, step: dict, top_k: int, open_top: bool) -> int:
 def _run_request(prompt: str, top_k: int, open_top: bool) -> int:
     cfg = Config.load()
     ollama = Ollama(cfg)
+    ensure_running(cfg.ollama_host)
     try:
         plan = parse_plan(ollama, prompt)
     except OllamaError as e:
@@ -71,6 +74,7 @@ def _cmd_index(args) -> int:
     print(f"Indexing {len(cfg.scan_dirs)} folder(s){scope}: {', '.join(cfg.scan_dirs)}")
     from .indexer import build_index
 
+    ensure_running(cfg.ollama_host)
     try:
         stats = build_index(cfg, reindex=args.reindex, kinds=kinds)
     except OllamaError as e:
@@ -114,6 +118,7 @@ Usage:
   finder index [--reindex]              build/update the search index
   finder status                         show index + config summary
   finder config                         print the config file path
+  finder --interactive                  keep asking for requests until you quit
 
 Options (for requests):
   --top N     number of search results (default 5)
@@ -130,7 +135,35 @@ Examples:
 SUBCOMMANDS = {"index", "status", "config"}
 
 
+def _interactive() -> int:
+    """Read requests one per line, so finder can be used from a double-click."""
+    print("Type a request in plain English, for example: find the image with kids in the rain")
+    print("Type `index` first to scan your folders, `status` to see what is indexed, `quit` to leave.\n")
+    while True:
+        try:
+            line = input("finder> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            return 0
+        if line.lower() in ("quit", "exit"):
+            return 0
+        if not line:
+            continue
+        first = line.split()[0]
+        try:
+            main(shlex.split(line) if first in SUBCOMMANDS else [line])
+        except KeyboardInterrupt:
+            print("\nStopped.")
+        except (SystemExit, ValueError):
+            pass  # a mistyped option: argparse has already explained it
+        print()
+
+
 def main(argv: list[str] | None = None) -> int:
+    # Windows consoles default to cp1252, which cannot print every file name.
+    for stream in (sys.stdout, sys.stderr):
+        if hasattr(stream, "reconfigure"):
+            stream.reconfigure(encoding="utf-8", errors="replace")
     argv = list(sys.argv[1:] if argv is None else argv)
 
     if not argv or argv[0] in ("-h", "--help"):
@@ -139,6 +172,8 @@ def main(argv: list[str] | None = None) -> int:
     if argv[0] == "--version":
         print(f"finder {__version__}")
         return 0
+    if argv == ["--interactive"]:
+        return _interactive()
 
     # Explicit subcommands take priority; anything else is a free-form request.
     if argv[0] in SUBCOMMANDS:
