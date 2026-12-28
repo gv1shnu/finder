@@ -1,5 +1,11 @@
 # Local File Agent
 
+![Python](https://img.shields.io/badge/python-3.10%2B-3776AB)
+![Ollama](https://img.shields.io/badge/ollama-local%20LLM-000000)
+![NumPy](https://img.shields.io/badge/numpy-1.26%2B-013243)
+![Interface](https://img.shields.io/badge/interface-command%20line-555555)
+![Platforms](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows-blue)
+
 An **offline, local, natural-language agent** for your files and desktop, run with
 the `finder` command. Type a
 plain-English request in your terminal (macOS or Windows) and finder figures out
