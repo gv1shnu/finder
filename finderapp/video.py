@@ -7,6 +7,7 @@ ffmpeg from PATH, or the copy that comes with the imageio-ffmpeg package.
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -47,7 +48,9 @@ def extract_frame(path: Path) -> Path | None:
     dur = _duration(path)
     if dur and dur > 2:
         seek = min(dur * 0.25, dur - 0.5)  # ~25% in, but never past the end
-    tmp = Path(tempfile.mkstemp(prefix="finder_frame_", suffix=".jpg")[1])
+    fd, name = tempfile.mkstemp(prefix="finder_frame_", suffix=".jpg")
+    os.close(fd)  # Windows can't delete a file that is still open
+    tmp = Path(name)
     try:
         r = subprocess.run(
             [FFMPEG, "-ss", f"{seek:.2f}", "-i", str(path),
