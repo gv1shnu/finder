@@ -93,8 +93,8 @@ banned and stripped defensively.
   refuses to guess, such images are described literally rather than mislabeled.
 
 ### 10a. Default `vision_model` = `qwen2.5vl:32b`
-Evaluated on an M5 Max / 48 GB. `qwen2.5vl:32b` (~21 GB) is the strongest VLM that
-fits comfortably (the 72b would exceed usable memory alongside the router). It is
+`qwen2.5vl:32b` (~21 GB) is the strongest VLM that fits a 48 GB machine
+comfortably (the 72b would exceed usable memory alongside the router). It is
 a better general recognizer/OCR than gemma3, so it is the default `vision_model`;
 the router stays `gemma3:27b` (models load on demand, so both never need to be
 resident at once). Smaller hardware should set `qwen2.5vl:7b` or reuse
